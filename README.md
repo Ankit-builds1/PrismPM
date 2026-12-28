@@ -42,6 +42,7 @@ It is a copilot, not a replacement: the PM approves, rejects or overrides every 
 | **PRDs and user stories** | Drafts requirements with acceptance criteria and feedback citations, and exports them as Markdown |
 | **Roadmap** | Places features in Q1, Q2 or Q3 from their score and effort, and leaves out rejected ones |
 | **AI assistant** | Answers questions using exact database counts plus retrieved customer quotes |
+| **AI agent** | Takes a goal, chooses its own steps with LangGraph and the LLM, and waits for approval before it changes anything |
 | **Reports** | Executive summary, charts and an estimated token usage tracker |
 | **Workspaces** | Keeps each product's data separate, with login and an audit log |
 
@@ -95,6 +96,8 @@ Open **http://127.0.0.1:8501**. Port 8000 serves only the API, so its root addre
 5. **PRD Generator:** pick a feature and generate its PRD and user stories.
 6. **Product Roadmap:** generate the roadmap and adjust quarters or status.
 7. **AI Assistant:** ask a question such as "What are users complaining about most?"
+
+8. **AI Agent:** give it a goal such as "Find the top problem and write a PRD for it", then approve or decline what it asks for.
 
 Run the analysis before you approve features or write PRDs. Running it again rebuilds them (see [Known limitations](#known-limitations)).
 
@@ -169,6 +172,23 @@ flowchart LR
     E -->|rejected| G[Left out]
 ```
 
+The PM agent is a loop instead of a fixed line. The LLM reads the results so far and picks the next step:
+
+```mermaid
+flowchart LR
+    G[Goal] --> T{Think}
+    T -->|read tool| R[Read data] --> T
+    T -->|tool that changes data| P{{PM approves or declines}} --> T
+    T -->|goal met| F[Check citations and numbers] --> A[Answer]
+```
+
+| Agent tool | Needs approval |
+| --- | --- |
+| `workspace_overview`, `list_priorities`, `search_feedback`, `check_conflicts` | No |
+| `run_analysis`, `write_prd`, `build_roadmap` | Yes |
+
+A run stops after 10 steps. Citations the agent never read are removed, and numbers that are not in its results are pointed out. Without an API key, or if the LLM fails, a fixed order of the same tools is used.
+
 The four analysis steps are rule-based and need no LLM. The reasons behind the main design choices are in [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md).
 
 ## How priority scores work
@@ -214,6 +234,11 @@ These paths start with `/workspaces/{workspace_id}`:
 | PATCH | `/roadmap/{roadmap_id}` | Move an item or change its status |
 | POST | `/chat` | Ask the assistant |
 | GET | `/executive-summary` | Summary of the workspace |
+| GET, POST | `/agent/runs` | List agent runs or start one with a `goal` |
+| GET | `/agent/runs/{run_id}` | Read a run |
+| POST | `/agent/runs/{run_id}/step?turns=1` | Let the agent take its next steps |
+| POST | `/agent/runs/{run_id}/decision` | Approve or decline: `{"approved": true, "note": null}` |
+| POST | `/agent/runs/{run_id}/stop` | Stop a run |
 
 ## MCP server
 
@@ -250,7 +275,7 @@ PrismPM/
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
-The tests cover the full API flow, workspace isolation, PII redaction, duplicate handling, corrupt files, LLM response parsing, session isolation, and sentiment and theme accuracy on `data/labeled_eval_set.json`. They need no API key and never call a real one, even if `.env` contains a key.
+The tests cover the full API flow, workspace isolation, PII redaction, duplicate handling, corrupt files, LLM response parsing, session isolation, the PM agent, and sentiment and theme accuracy on `data/labeled_eval_set.json`. They need no API key and never call a real one, even if `.env` contains a key.
 
 ## Security and privacy
 
@@ -269,6 +294,7 @@ The tests cover the full API flow, workspace isolation, PII redaction, duplicate
 - **Running the analysis again** removes existing PRDs and roadmap items and resets PM decisions.
 - **Row limits:** analysis reads the newest 2,000 items; the feedback list and chat read the newest 1,000.
 - **Search is word-based by default.** The configured Gemini embedding model has been shut down, so without an OpenAI key the app uses local hashed embeddings.
+- **The agent is only as good as its model.** It can choose a poor step or misread a quote, so check its answer.
 - **Token counts and cost are estimates** (about four characters per token), not provider billing.
 
 ## Contributing
