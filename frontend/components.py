@@ -8,6 +8,22 @@ import streamlit as st
 from frontend.styles import escape_html, lucide_icon, render_html
 
 
+def _to_plain_plotly(fig):
+    """Convert numpy arrays in Plotly traces to plain Python lists for Streamlit 1.12 compatibility."""
+    for trace in fig.data:
+        for attr in ("x", "y", "values", "labels", "text", "hovertext", "customdata"):
+            val = getattr(trace, attr, None)
+            if val is not None and hasattr(val, "tolist"):
+                setattr(trace, attr, val.tolist())
+        marker = getattr(trace, "marker", None)
+        if marker is not None:
+            for mattr in ("size", "color"):
+                mval = getattr(marker, mattr, None)
+                if mval is not None and hasattr(mval, "tolist"):
+                    setattr(marker, mattr, mval.tolist())
+    return fig
+
+
 def render_page_header(
     title: str,
     subtitle: str,
@@ -132,7 +148,7 @@ def render_sentiment_stacked_bar(feedback_list: List[Dict], title: str = "Weekly
         height=330,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(_to_plain_plotly(fig), use_container_width=True)
 
 
 def render_sentiment_chart(sentiment_counts: Dict[str, int]):
@@ -158,7 +174,7 @@ def render_sentiment_chart(sentiment_counts: Dict[str, int]):
         margin=dict(t=42, b=12, l=12, r=12),
         height=330,
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(_to_plain_plotly(fig), use_container_width=True)
 
 
 def render_themes_chart(themes: List[Dict]):
@@ -186,7 +202,7 @@ def render_themes_chart(themes: List[Dict]):
         margin=dict(t=42, b=12, l=12, r=12),
         height=330,
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(_to_plain_plotly(fig), use_container_width=True)
 
 
 def render_priority_matrix(priorities: List[Dict]):
@@ -230,4 +246,4 @@ def render_priority_matrix(priorities: List[Dict]):
         margin=dict(t=42, b=16, l=12, r=12),
         height=370,
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(_to_plain_plotly(fig), use_container_width=True)

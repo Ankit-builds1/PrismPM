@@ -5,7 +5,7 @@ import os
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from frontend.components import render_kpi_card
+from frontend.components import _to_plain_plotly, render_kpi_card
 
 
 def estimate_tokens(text: str) -> int:
@@ -80,7 +80,7 @@ def render_token_tracker_section():
         title="Token Consumption by Process",
     )
     fig.update_layout(plot_bgcolor="#FFFFFF", paper_bgcolor="#FFFFFF", margin=dict(t=42, b=16, l=12, r=12), height=300)
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(_to_plain_plotly(fig), use_container_width=True)
 
     with st.expander("Detailed Token Usage Log", expanded=False):
         st.dataframe(df.iloc[::-1])
