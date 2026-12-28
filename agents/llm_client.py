@@ -57,6 +57,8 @@ def generate_json(prompt: str, system_prompt: str = "Return valid JSON only.") -
         if cleaned.endswith("```"):
             cleaned = cleaned.rsplit("```", 1)[0]
     try:
-        return json.loads(cleaned.strip())
-    except json.JSONDecodeError:
+        # LLMs often emit raw newlines inside JSON strings; strict=False accepts them.
+        return json.loads(cleaned.strip(), strict=False)
+    except json.JSONDecodeError as exc:
+        logger.warning("LLM returned invalid JSON, falling back to local engine: %s", exc)
         return None
