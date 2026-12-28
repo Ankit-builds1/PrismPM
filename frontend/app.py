@@ -1,13 +1,49 @@
-"""Streamlit entrypoint for PrismPM — AI Product Manager Copilot."""
+"""Streamlit entrypoint for PRISM PM — AI-Powered Product Management Copilot."""
 
 import os
 import httpx
 import streamlit as st
-from frontend.dashboard import render_dashboard
+
+from frontend.pages_core import (
+    page_customer_problems,
+    page_feature_requests,
+    page_feedback_analysis,
+    page_home_dashboard,
+    page_prioritization,
+    page_upload_feedback,
+)
+from frontend.pages_output import (
+    page_ai_assistant,
+    page_prd_generator,
+    page_product_roadmap,
+    page_reports_analytics,
+    page_settings,
+    page_user_stories,
+)
+from frontend.styles import PRISM_LOGO_SVG, escape_html, inject_global_styles, lucide_icon
 
 API_URL = os.getenv("PRISMPM_API_URL", "http://127.0.0.1:8000")
 
-st.set_page_config(page_title="PrismPM — AI Product Manager Copilot", layout="wide")
+st.set_page_config(
+    page_title="PRISM PM — AI Product Manager Copilot",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+NAV_ITEMS = [
+    ("Home / Dashboard", "home"),
+    ("Upload Feedback", "upload"),
+    ("Feedback Analysis", "bar-chart"),
+    ("Customer Problems", "alert-circle"),
+    ("Feature Requests", "sparkles"),
+    ("Prioritization", "sliders"),
+    ("PRD Generator", "file-text"),
+    ("User Stories", "check-square"),
+    ("Product Roadmap", "calendar"),
+    ("AI Assistant", "message-square"),
+    ("Reports & Analytics", "pie-chart"),
+    ("Settings", "settings"),
+]
 
 
 def api_call(method: str, path: str, **kwargs):
@@ -24,26 +60,31 @@ def api_call(method: str, path: str, **kwargs):
             return None
         return resp.json()
     except Exception as exc:
-        st.error(f"Cannot reach PrismPM backend at {API_URL}: {exc}")
+        st.error(f"Cannot reach PRISM PM backend at {API_URL}: {exc}")
         return None
 
 
-def main():
-    st.title("PrismPM — AI Product Manager Copilot")
-    st.caption("Evidence-grounded customer intelligence, human-in-the-loop prioritization, PRDs, and roadmaps.")
-
-    if "token" not in st.session_state:
-        st.session_state["token"] = None
-        st.session_state["user"] = None
-
-    # --- AUTH SCREEN ---
-    if not st.session_state["token"]:
+def render_auth_screen():
+    _, mid, _ = st.columns([1, 1.35, 1])
+    with mid:
+        st.markdown(
+            f"""
+            <div class="prism-card" style="text-align:center;padding:1.8rem 1.5rem 1.2rem 1.5rem;margin-top:2rem;">
+                <div style="display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:8px;">
+                    {PRISM_LOGO_SVG}
+                    <span style="font-size:1.6rem;font-weight:800;letter-spacing:-0.03em;color:#0F172A;">PRISM PM</span>
+                </div>
+                <div style="font-size:0.9rem;color:#64748B;">Transform Customer Feedback Into Smarter Product Decisions.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         tab_login, tab_reg = st.tabs(["Sign In", "Create Account"])
         with tab_login:
             with st.form("login_form"):
-                email = st.text_input("Email")
+                email = st.text_input("Email", placeholder="pm@company.com")
                 password = st.text_input("Password", type="password")
-                if st.form_submit_button("Sign In"):
+                if st.form_submit_button("Sign In to PRISM PM"):
                     res = api_call("POST", "/auth/login", json={"email": email, "password": password})
                     if res:
                         st.session_state["token"] = res["access_token"]
@@ -51,47 +92,121 @@ def main():
                         st.experimental_rerun()
         with tab_reg:
             with st.form("register_form"):
-                name = st.text_input("Full Name")
-                email = st.text_input("Email")
+                name = st.text_input("Full Name", placeholder="Alex Rivera")
+                email = st.text_input("Email", placeholder="alex@company.com")
                 password = st.text_input("Password (min 6 chars)", type="password")
-                if st.form_submit_button("Register"):
+                if st.form_submit_button("Create PRISM PM Account"):
                     res = api_call("POST", "/auth/register", json={"name": name, "email": email, "password": password})
                     if res:
                         st.session_state["token"] = res["access_token"]
                         st.session_state["user"] = res["user"]
                         st.experimental_rerun()
-        return
 
-    # --- SIDEBAR: WORKSPACE MANAGEMENT ---
-    user = st.session_state["user"]
-    st.sidebar.markdown(f"**Signed in as:** {user['name']} ({user['email']})")
-    if st.sidebar.button("Sign Out"):
-        st.session_state["token"] = None
-        st.session_state["user"] = None
-        st.experimental_rerun()
 
-    workspaces = api_call("GET", "/workspaces") or []
-    if not workspaces:
-        st.warning("No workspaces found. Create one in the sidebar.")
-        selected_ws_id = None
-    else:
-        ws_names = [w["workspace_name"] for w in workspaces]
-        chosen_name = st.sidebar.selectbox("Active Workspace", ws_names)
-        selected_ws = next(w for w in workspaces if w["workspace_name"] == chosen_name)
-        selected_ws_id = selected_ws["workspace_id"]
+def render_sidebar(user: dict, workspaces: list):
+    with st.sidebar:
+        st.markdown(
+            f"""
+            <div style="display:flex;align-items:center;gap:10px;padding:0.25rem 0.2rem 0.85rem 0.2rem;border-bottom:1px solid #E2E8F0;margin-bottom:0.85rem;">
+                {PRISM_LOGO_SVG}
+                <div>
+                    <div style="font-size:1.12rem;font-weight:800;color:#0F172A;line-height:1.1;letter-spacing:-0.02em;">PRISM PM</div>
+                    <div style="font-size:0.72rem;color:#64748B;font-weight:500;">AI Product Copilot</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
-    with st.sidebar.expander("New Workspace"):
-        with st.form("new_ws_form"):
-            ws_name = st.text_input("Workspace Name")
-            ws_desc = st.text_input("Description (optional)")
-            if st.form_submit_button("Create Workspace") and ws_name.strip():
-                created = api_call("POST", "/workspaces", json={"workspace_name": ws_name.strip(), "description": ws_desc})
-                if created:
-                    st.success(f"Created {created['workspace_name']}")
+        selected_ws = None
+        if workspaces:
+            ws_names = [w["workspace_name"] for w in workspaces]
+            chosen_name = st.selectbox("Workspace", ws_names, key="active_ws_select")
+            selected_ws = next(w for w in workspaces if w["workspace_name"] == chosen_name)
+
+        with st.expander("+ New Workspace"):
+            with st.form("new_ws_form"):
+                ws_name = st.text_input("Workspace Name")
+                ws_desc = st.text_input("Description (optional)")
+                if st.form_submit_button("Create") and ws_name.strip():
+                    created = api_call("POST", "/workspaces", json={"workspace_name": ws_name.strip(), "description": ws_desc})
+                    if created:
+                        st.success(f"Created {created['workspace_name']}")
+                        st.experimental_rerun()
+
+        st.markdown("<div style='font-size:0.72rem;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:0.06em;margin:0.7rem 0 0.35rem 0.3rem;'>Navigation</div>", unsafe_allow_html=True)
+
+        active_page = st.session_state.get("nav_page", "Home / Dashboard")
+        for label, icon_name in NAV_ITEMS:
+            if label == active_page:
+                st.markdown(
+                    f'<div class="prism-sidebar-active">{lucide_icon(icon_name, "#4F46E5", 16)}<span>{escape_html(label)}</span></div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                if st.button(label, key=f"nav_{label}"):
+                    st.session_state["nav_page"] = label
                     st.experimental_rerun()
 
-    if selected_ws_id:
-        render_dashboard(api_call, selected_ws_id)
+        initials = "".join(p[0].upper() for p in (user.get("name") or "PM").split()[:2]) or "PM"
+        st.markdown(
+            f"""
+            <div class="prism-user-card">
+                <div class="prism-avatar">{escape_html(initials)}</div>
+                <div style="overflow:hidden;">
+                    <div style="font-size:0.84rem;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{escape_html(user.get('name', ''))}</div>
+                    <div style="font-size:0.74rem;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{escape_html(user.get('email', ''))}</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("Sign Out", key="sidebar_signout"):
+            st.session_state["token"] = None
+            st.session_state["user"] = None
+            st.session_state["nav_page"] = "Home / Dashboard"
+            st.experimental_rerun()
+
+    return selected_ws
+
+
+def main():
+    inject_global_styles()
+
+    if "token" not in st.session_state:
+        st.session_state["token"] = None
+        st.session_state["user"] = None
+    if "nav_page" not in st.session_state:
+        st.session_state["nav_page"] = "Home / Dashboard"
+
+    if not st.session_state["token"]:
+        render_auth_screen()
+        return
+
+    user = st.session_state["user"]
+    workspaces = api_call("GET", "/workspaces") or []
+    selected_ws = render_sidebar(user, workspaces)
+
+    if not selected_ws:
+        st.warning("No workspaces found. Create one in the sidebar to begin.")
+        return
+
+    page_map = {
+        "Home / Dashboard": page_home_dashboard,
+        "Upload Feedback": page_upload_feedback,
+        "Feedback Analysis": page_feedback_analysis,
+        "Customer Problems": page_customer_problems,
+        "Feature Requests": page_feature_requests,
+        "Prioritization": page_prioritization,
+        "PRD Generator": page_prd_generator,
+        "User Stories": page_user_stories,
+        "Product Roadmap": page_product_roadmap,
+        "AI Assistant": page_ai_assistant,
+        "Reports & Analytics": page_reports_analytics,
+        "Settings": page_settings,
+    }
+    handler = page_map.get(st.session_state["nav_page"], page_home_dashboard)
+    handler(api_call, selected_ws, user)
 
 
 if __name__ == "__main__":
