@@ -487,7 +487,7 @@ def page_prioritization(api_call, workspace: dict, user: dict):
         st.session_state.get("last_analysis_ts"),
     )
 
-    priorities = api_call("GET", f"/workspaces/{workspace_id}/priorities") or []
+    priorities = api_call("GET", f"/workspaces/{ws_id}/priorities") or []
     if not priorities:
         st.info("No prioritized features yet. Run analysis in Upload Feedback.")
         return

@@ -191,37 +191,43 @@ def render_themes_chart(themes: List[Dict]):
 
 def render_priority_matrix(priorities: List[Dict]):
     if not priorities:
+        st.info("No prioritized features yet. Run analysis to view the Impact vs. Effort matrix.")
         return
     rows = []
     for p in priorities:
-        score = p.get("pm_override_score") if p.get("pm_override_score") is not None else p["priority_score"]
+        raw_score = p.get("pm_override_score") if p.get("pm_override_score") is not None else p["priority_score"]
+        score = max(5.0, float(raw_score or 0.0))
         rows.append(
             {
                 "Feature": p["feature_name"],
-                "Impact": p["customer_impact"],
-                "Effort": p["implementation_effort"],
+                "Impact": float(p["customer_impact"]),
+                "Effort": float(p["implementation_effort"]),
                 "Score": score,
-                "Unique Customers": p["unique_customer_count"],
-                "Status": p["pm_approved"].capitalize(),
+                "Unique Customers": int(p["unique_customer_count"]),
+                "Status": str(p["pm_approved"]).capitalize(),
             }
         )
+    df = pd.DataFrame(rows)
     fig = px.scatter(
-        rows,
+        df,
         x="Effort",
         y="Impact",
         size="Score",
         color="Status",
         color_discrete_map={"Approved": "#10B981", "Pending": "#4F46E5", "Rejected": "#EF4444"},
         hover_name="Feature",
+        hover_data={"Score": ":.1f", "Unique Customers": True, "Effort": ":.1f", "Impact": ":.1f"},
         title="Impact vs. Effort Prioritization Matrix",
-        size_max=40,
+        size_max=38,
+        range_x=[0, 10.5],
+        range_y=[0, 10.5],
     )
     fig.add_hline(y=5.5, line_dash="dot", line_color="#CBD5E1")
     fig.add_vline(x=5.5, line_dash="dot", line_color="#CBD5E1")
     fig.update_layout(
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
-        margin=dict(t=42, b=12, l=12, r=12),
+        margin=dict(t=42, b=16, l=12, r=12),
         height=370,
     )
     st.plotly_chart(fig, use_container_width=True)
