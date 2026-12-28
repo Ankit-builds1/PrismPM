@@ -64,6 +64,12 @@ def api_call(method: str, path: str, **kwargs):
         return None
 
 
+def clear_session():
+    """Drop all per-user state (token, chat, token log, preferences) so the next user starts clean."""
+    for key in list(st.session_state.keys()):
+        del st.session_state[key]
+
+
 def render_auth_screen():
     _, mid, _ = st.columns([1, 1.35, 1])
     with mid:
@@ -159,9 +165,7 @@ def render_sidebar(user: dict, workspaces: list):
             """
         )
         if st.button("Sign Out", key="sidebar_signout"):
-            st.session_state["token"] = None
-            st.session_state["user"] = None
-            st.session_state["nav_page"] = "Home / Dashboard"
+            clear_session()
             st.experimental_rerun()
 
     return selected_ws

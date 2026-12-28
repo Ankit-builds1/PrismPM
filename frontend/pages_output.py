@@ -223,8 +223,7 @@ def page_ai_assistant(api_call, workspace: dict, user: dict):
         st.session_state.get("last_analysis_ts"),
     )
 
-    if "chat_history" not in st.session_state:
-        st.session_state["chat_history"] = []
+    chat_history = st.session_state.setdefault(f"chat_history_{ws_id}", [])
 
     st.markdown("**Suggested Questions**")
     chips = [
@@ -251,12 +250,12 @@ def page_ai_assistant(api_call, workspace: dict, user: dict):
         if ans:
             ev_txt = " ".join(c.get("excerpt", "") for c in ans.get("citations", []))
             record_token_usage("AI Assistant Chat", f"{final_q} {ev_txt}", ans.get("answer", ""))
-            st.session_state["chat_history"].append({"q": final_q, "a": ans})
+            chat_history.append({"q": final_q, "a": ans})
 
-    if not st.session_state["chat_history"]:
+    if not chat_history:
         st.info("Click a suggested question above or ask your own question to start chatting with PRISM PM.")
     else:
-        for idx, turn in enumerate(reversed(st.session_state["chat_history"])):
+        for idx, turn in enumerate(reversed(chat_history)):
             st.markdown(f'<div class="prism-chat-user"><b>You:</b> {escape_html(turn["q"])}</div>', unsafe_allow_html=True)
             ans = turn["a"]
             st.markdown(f'<div class="prism-chat-ai">{ans["answer"]}</div>', unsafe_allow_html=True)
