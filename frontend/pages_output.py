@@ -10,6 +10,7 @@ from frontend.components import (
     render_themes_chart,
 )
 from frontend.styles import escape_html
+from frontend.token_tracker import record_token_usage, render_token_tracker_section
 
 
 def _prd_to_markdown(prd: dict) -> str:
@@ -55,6 +56,7 @@ def page_prd_generator(api_call, workspace: dict, user: dict):
                         json={"feature_id": chosen_feat["feature_id"], "target_audience": audience, "include_user_stories": True},
                     )
                 if prd:
+                    record_token_usage("PRD Generation", f"{chosen_feat['title']} {chosen_feat['description']} {audience}", _prd_to_markdown(prd))
                     st.success(f"Generated {prd['title']}")
 
     prds = api_call("GET", f"/workspaces/{ws_id}/prds") or []
@@ -163,6 +165,7 @@ def page_product_roadmap(api_call, workspace: dict, user: dict):
         with st.spinner("Sequencing prioritized features..."):
             res = api_call("POST", f"/workspaces/{ws_id}/roadmap/generate")
         if res is not None:
+            record_token_usage("Roadmap Generation", f"Roadmap for {len(res)} features", str(res))
             st.success(f"Generated roadmap with {len(res)} items.")
 
     roadmap = api_call("GET", f"/workspaces/{ws_id}/roadmap") or []
@@ -246,6 +249,8 @@ def page_ai_assistant(api_call, workspace: dict, user: dict):
         with st.spinner("Searching workspace evidence and computing structured stats..."):
             ans = api_call("POST", f"/workspaces/{ws_id}/chat", json={"question": final_q, "top_k": 6})
         if ans:
+            ev_txt = " ".join(c.get("excerpt", "") for c in ans.get("citations", []))
+            record_token_usage("AI Assistant Chat", f"{final_q} {ev_txt}", ans.get("answer", ""))
             st.session_state["chat_history"].append({"q": final_q, "a": ans})
 
     if not st.session_state["chat_history"]:
@@ -308,6 +313,9 @@ def page_reports_analytics(api_call, workspace: dict, user: dict):
     if metrics:
         st.markdown("#### Uploaded Product Analytics Telemetry")
         st.dataframe(pd.DataFrame(metrics)[["metric_name", "metric_value", "unit", "segment", "period", "related_theme"]])
+
+    st.markdown("<hr class='prism-divider'>", unsafe_allow_html=True)
+    render_token_tracker_section()
 
 
 def page_settings(api_call, workspace: dict, user: dict):

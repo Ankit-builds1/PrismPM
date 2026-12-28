@@ -14,6 +14,7 @@ from frontend.components import (
     render_workflow_card,
 )
 from frontend.styles import escape_html, lucide_icon
+from frontend.token_tracker import record_token_usage
 
 
 def _fetch_workspace_snapshot(api_call, workspace_id: str):
@@ -263,6 +264,7 @@ def page_upload_feedback(api_call, workspace: dict, user: dict):
                 with st.spinner("Validating, redacting PII, deduplicating & indexing..."):
                     res = api_call("POST", f"/workspaces/{ws_id}/upload", files={"file": (fb_file.name, fb_file.getvalue())})
                 if res:
+                    record_token_usage("Feedback Ingestion", fb_file.getvalue().decode("utf-8", errors="ignore"), str(res))
                     st.success(
                         f"Ingested {res['ingested_count']} new records "
                         f"(Duplicates skipped: {res['duplicate_count']}, Invalid: {res['invalid_count']}, PII redacted: {res['pii_redacted_count']})."
@@ -318,6 +320,9 @@ def page_upload_feedback(api_call, workspace: dict, user: dict):
                 },
             )
         if res:
+            fb_snapshot = api_call("GET", f"/workspaces/{ws_id}/feedback") or []
+            in_txt = " ".join(f.get("feedback_text", "") for f in fb_snapshot)
+            record_token_usage("LangGraph Analysis", in_txt, str(res))
             st.session_state["last_analysis_ts"] = datetime.now().strftime("%Y-%m-%d %H:%M")
             st.success(
                 f"Analysis complete: {res['themes_count']} themes and {res['features_count']} feature opportunities discovered."
@@ -511,7 +516,37 @@ def page_prioritization(api_call, workspace: dict, user: dict):
     ]
     st.dataframe(df_p)
 
-    st.markdown("#### PM Override & Approval Checkpoint")
+    st.markdown("#### Bulk Review & Approve All")
+    all_names = [p["feature_name"] for p in priorities]
+    select_all = st.checkbox("Select All Features", value=True, key="bulk_select_all")
+    selected_names = st.multiselect(
+        "Choose Features to Update",
+        all_names,
+        default=all_names if select_all else [],
+        key="bulk_feat_select",
+    )
+    b1, b2 = st.columns([1, 2])
+    bulk_status = b1.selectbox("Bulk Decision", ["approved", "rejected", "pending"], key="bulk_status")
+    bulk_note = b2.text_input("Bulk PM Note (optional)", placeholder="e.g. Approved for Q1/Q2 planning", key="bulk_note")
+    if st.button("Apply Decision to Selected Features"):
+        if not selected_names:
+            st.warning("Please select at least one feature.")
+        else:
+            updated_count = 0
+            with st.spinner(f"Updating {len(selected_names)} features..."):
+                for p in priorities:
+                    if p["feature_name"] in selected_names:
+                        payload = {"pm_approved": bulk_status}
+                        if bulk_note.strip():
+                            payload["pm_notes"] = bulk_note.strip()
+                        res_u = api_call("PATCH", f"/workspaces/{ws_id}/priorities/{p['feature_id']}", json=payload)
+                        if res_u:
+                            updated_count += 1
+            st.success(f"Updated {updated_count} feature(s) to '{bulk_status.upper()}'.")
+            st.experimental_rerun()
+
+    st.markdown("<hr class='prism-divider'>", unsafe_allow_html=True)
+    st.markdown("#### Single-Feature Score Override")
     chosen_name = st.selectbox("Select Feature to Review", [p["feature_name"] for p in priorities])
     chosen = next(p for p in priorities if p["feature_name"] == chosen_name)
     st.markdown(
