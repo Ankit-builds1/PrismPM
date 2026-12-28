@@ -20,7 +20,7 @@ from frontend.pages_output import (
     page_settings,
     page_user_stories,
 )
-from frontend.styles import PRISM_LOGO_SVG, escape_html, inject_global_styles, lucide_icon
+from frontend.styles import PRISM_LOGO_SVG, escape_html, inject_global_styles, lucide_icon, render_html
 
 API_URL = os.getenv("PRISMPM_API_URL", "http://127.0.0.1:8000")
 
@@ -67,17 +67,16 @@ def api_call(method: str, path: str, **kwargs):
 def render_auth_screen():
     _, mid, _ = st.columns([1, 1.35, 1])
     with mid:
-        st.markdown(
+        render_html(
             f"""
-            <div class="prism-card" style="text-align:center;padding:1.8rem 1.5rem 1.2rem 1.5rem;margin-top:2rem;">
+            <div class="prism-card" style="text-align:center;padding:1.8rem 1.5rem 1.35rem 1.5rem;margin-top:1.5rem;">
                 <div style="display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:8px;">
                     {PRISM_LOGO_SVG}
-                    <span style="font-size:1.6rem;font-weight:800;letter-spacing:-0.03em;color:#0F172A;">PRISM PM</span>
+                    <span style="font-size:1.65rem;font-weight:800;letter-spacing:-0.03em;color:#0F172A;">PRISM PM</span>
                 </div>
                 <div style="font-size:0.9rem;color:#64748B;">Transform Customer Feedback Into Smarter Product Decisions.</div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
         tab_login, tab_reg = st.tabs(["Sign In", "Create Account"])
         with tab_login:
@@ -105,7 +104,7 @@ def render_auth_screen():
 
 def render_sidebar(user: dict, workspaces: list):
     with st.sidebar:
-        st.markdown(
+        render_html(
             f"""
             <div style="display:flex;align-items:center;gap:10px;padding:0.25rem 0.2rem 0.85rem 0.2rem;border-bottom:1px solid #E2E8F0;margin-bottom:0.85rem;">
                 {PRISM_LOGO_SVG}
@@ -114,8 +113,7 @@ def render_sidebar(user: dict, workspaces: list):
                     <div style="font-size:0.72rem;color:#64748B;font-weight:500;">AI Product Copilot</div>
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
 
         selected_ws = None
@@ -149,7 +147,7 @@ def render_sidebar(user: dict, workspaces: list):
                     st.experimental_rerun()
 
         initials = "".join(p[0].upper() for p in (user.get("name") or "PM").split()[:2]) or "PM"
-        st.markdown(
+        render_html(
             f"""
             <div class="prism-user-card">
                 <div class="prism-avatar">{escape_html(initials)}</div>
@@ -158,8 +156,7 @@ def render_sidebar(user: dict, workspaces: list):
                     <div style="font-size:0.74rem;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{escape_html(user.get('email', ''))}</div>
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
         if st.button("Sign Out", key="sidebar_signout"):
             st.session_state["token"] = None

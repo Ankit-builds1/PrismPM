@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-from frontend.styles import escape_html, lucide_icon
+from frontend.styles import escape_html, lucide_icon, render_html
 
 
 def render_page_header(
@@ -26,7 +26,7 @@ def render_page_header(
         else '<span class="prism-badge prism-badge-slate">0 Alerts</span>'
     )
 
-    st.markdown(
+    render_html(
         f"""
         <div class="prism-header-bar">
             <div>
@@ -42,8 +42,7 @@ def render_page_header(
                 <div class="prism-avatar" title="{escape_html(user.get('email', ''))}">{escape_html(initials)}</div>
             </div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 
@@ -52,7 +51,7 @@ def render_workflow_card(step_num: int, title: str, description: str, stat_text:
     pct = max(0, min(100, int(progress_pct)))
     badge_cls = "prism-badge-green" if pct >= 100 else ("prism-badge" if pct > 0 else "prism-badge-slate")
     status_label = "Completed" if pct >= 100 else ("In Progress" if pct > 0 else "Pending")
-    st.markdown(
+    render_html(
         f"""
         <div class="prism-card" style="height:100%;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.55rem;">
@@ -71,14 +70,13 @@ def render_workflow_card(step_num: int, title: str, description: str, stat_text:
                 <div class="prism-progress-fill" style="width:{pct}%;"></div>
             </div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 
 def render_kpi_card(label: str, value: str, subtext: str, icon_name: str, accent_hex: str = "#4F46E5", bg_hex: str = "#EEF2FF"):
     """Render a modern SaaS KPI statistics card."""
-    st.markdown(
+    render_html(
         f"""
         <div class="prism-card">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;">
@@ -92,8 +90,7 @@ def render_kpi_card(label: str, value: str, subtext: str, icon_name: str, accent
                 </div>
             </div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 

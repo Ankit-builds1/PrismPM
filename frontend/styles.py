@@ -3,20 +3,17 @@
 import html
 import streamlit as st
 
-PRISM_LOGO_SVG = """
-<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="prismGrad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#4F46E5"/>
-      <stop offset="100%" stop-color="#2563EB"/>
-    </linearGradient>
-  </defs>
-  <rect width="36" height="36" rx="10" fill="url(#prismGrad)"/>
-  <path d="M18 7L28 25H8L18 7Z" stroke="white" stroke-width="2.1" stroke-linejoin="round"/>
-  <path d="M18 7V25" stroke="white" stroke-width="1.6" stroke-opacity="0.75"/>
-  <path d="M18 16L25.5 25" stroke="#A5B4FC" stroke-width="1.5"/>
-</svg>
-"""
+PRISM_LOGO_SVG = (
+    '<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    '<defs><linearGradient id="prismGrad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#4F46E5"/><stop offset="100%" stop-color="#2563EB"/>'
+    '</linearGradient></defs>'
+    '<rect width="36" height="36" rx="10" fill="url(#prismGrad)"/>'
+    '<path d="M18 7L28 25H8L18 7Z" stroke="white" stroke-width="2.1" stroke-linejoin="round"/>'
+    '<path d="M18 7V25" stroke="white" stroke-width="1.6" stroke-opacity="0.75"/>'
+    '<path d="M18 16L25.5 25" stroke="#A5B4FC" stroke-width="1.5"/>'
+    '</svg>'
+)
 
 _ICONS = {
     "home": '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
@@ -49,6 +46,12 @@ def lucide_icon(name: str, color: str = "#4F46E5", size: int = 18) -> str:
 
 def escape_html(text: str) -> str:
     return html.escape(str(text or ""))
+
+
+def render_html(markup: str) -> None:
+    """Render HTML safely in Streamlit without triggering Markdown indented code blocks."""
+    compact = "\n".join(line.strip() for line in markup.splitlines() if line.strip())
+    st.markdown(compact, unsafe_allow_html=True)
 
 
 def inject_global_styles():
@@ -125,6 +128,40 @@ def inject_global_styles():
             border-color: #4F46E5;
             color: #4F46E5;
             box-shadow: 0 2px 8px rgba(79, 70, 229, 0.12);
+        }
+
+        /* Form submit buttons (Auth & HITL forms) */
+        [data-testid="stFormSubmitButton"] > button {
+            width: 100%;
+            background: linear-gradient(135deg, #4F46E5, #2563EB);
+            color: #FFFFFF;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 0.58rem 1.1rem;
+            transition: all 0.16s ease;
+        }
+        [data-testid="stFormSubmitButton"] > button:hover {
+            opacity: 0.94;
+            color: #FFFFFF;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+        }
+
+        /* Tabs accent override (replace default Streamlit red) */
+        button[data-baseweb="tab"][aria-selected="true"] {
+            color: #4F46E5 !important;
+            border-bottom-color: #4F46E5 !important;
+        }
+        [data-baseweb="tab-highlight"] {
+            background-color: #4F46E5 !important;
+        }
+        [data-testid="stForm"] {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 14px;
+            padding: 1.25rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
         }
 
         /* File uploader dropzone */
