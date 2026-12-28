@@ -1,0 +1,9 @@
+metric_name,metric_value,unit,segment,period,related_theme
+sso_login_failure_rate,18.4,percent,enterprise,2026-11,Authentication & SSO
+dashboard_p95_load_time,14.2,seconds,all_users,2026-11,Performance & Speed
+dark_mode_toggle_adoption,2.1,percent,beta_users,2026-11,UI & Dark Mode
+pdf_export_attempts_failed,340,count,enterprise,2026-11,Reporting & Export
+jira_integration_clicks,412,count,pm_users,2026-11,Integrations & Sync
+billing_ticket_volume,28,count,self_serve,2026-11,Billing & Pricing
+weekly_active_workspaces,1240,count,all_users,2026-11,Engagement
+onboarding_completion_rate,84.5,percent,new_users,2026-11,Onboarding

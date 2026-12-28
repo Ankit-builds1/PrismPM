@@ -1,0 +1,244 @@
+"""Analysis, Themes, Feature Aggregation, Prioritization, and Conflict Detection routes."""
+
+from typing import List, Optional
+from fastapi import APIRouter, Body, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from agents.prioritization_agent import detect_analytics_conflicts
+from backend.auth import get_current_user
+from backend.workspace import require_workspace_access
+from database import crud, models
+from database.connection import get_db
+from orchestration.graph import run_analysis_workflow
+from schemas.analytics_schema import ConflictAlert
+from schemas.feature_schema import FeatureRequestOut
+from schemas.feedback_schema import ThemeOut
+from schemas.priority_schema import FeaturePrioritySchema, PriorityOverrideIn, ScoringWeights
+
+router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["Analysis & Prioritization"])
+
+
+@router.post("/analyze")
+def run_analysis(
+    workspace_id: str,
+    weights: Optional[ScoringWeights] = Body(default=None),
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_workspace_access(db, workspace_id, current_user)
+    fb_rows = crud.get_feedback(db, workspace_id=workspace_id, include_duplicates=False, limit=2000)
+    if not fb_rows:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No feedback in workspace to analyze")
+
+    metric_rows = crud.get_analytics_metrics(db, workspace_id=workspace_id)
+    fb_dicts = [
+        {
+            "feedback_id": f.feedback_id,
+            "customer_id": f.customer_id,
+            "feedback_text": f.feedback_text,
+            "rating": f.rating,
+            "source": f.source,
+            "is_duplicate": f.is_duplicate,
+        }
+        for f in fb_rows
+    ]
+    metric_dicts = [
+        {
+            "metric_name": m.metric_name,
+            "metric_value": m.metric_value,
+            "unit": m.unit,
+            "related_theme": m.related_theme,
+        }
+        for m in metric_rows
+    ]
+
+    result = run_analysis_workflow(
+        {
+            "workspace_id": workspace_id,
+            "feedback_items": fb_dicts,
+            "analytics_metrics": metric_dicts,
+            "scoring_weights": (weights or ScoringWeights()).model_dump(),
+        }
+    )
+
+    # Clear old derived analysis for a clean re-score
+    db.query(models.Feedback).filter(models.Feedback.workspace_id == workspace_id).update(
+        {"theme_id": None, "feature_id": None}
+    )
+    db.query(models.Priority).filter(models.Priority.workspace_id == workspace_id).delete()
+    db.query(models.RoadmapItem).filter(models.RoadmapItem.workspace_id == workspace_id).delete()
+    db.query(models.PRD).filter(models.PRD.workspace_id == workspace_id).delete()
+    db.query(models.FeatureRequest).filter(models.FeatureRequest.workspace_id == workspace_id).delete()
+    db.query(models.Theme).filter(models.Theme.workspace_id == workspace_id).delete()
+    db.commit()
+
+    # Update feedback sentiments
+    sent_map = {item["feedback_id"]: (item["sentiment"], item["sentiment_score"]) for item in result.get("feedback_items", [])}
+    for fb in fb_rows:
+        if fb.feedback_id in sent_map:
+            fb.sentiment, fb.sentiment_score = sent_map[fb.feedback_id]
+
+    # Persist themes
+    theme_id_by_name = {}
+    for t in result.get("themes", []):
+        theme_obj = models.Theme(
+            workspace_id=workspace_id,
+            theme_name=t["theme_name"],
+            description=t.get("description"),
+            pain_point_summary=t.get("pain_point_summary"),
+            mention_count=t["mention_count"],
+            unique_customer_count=t["unique_customer_count"],
+            negative_ratio=t["negative_ratio"],
+            supporting_feedback_ids=t["supporting_feedback_ids"],
+        )
+        db.add(theme_obj)
+        db.flush()
+        theme_id_by_name[t["theme_name"]] = theme_obj.theme_id
+        db.query(models.Feedback).filter(
+            models.Feedback.workspace_id == workspace_id,
+            models.Feedback.feedback_id.in_(t["supporting_feedback_ids"]),
+        ).update({"theme_id": theme_obj.theme_id}, synchronize_session=False)
+
+    # Persist features & priorities
+    feature_id_by_title = {}
+    for feat in result.get("features", []):
+        feat_obj = models.FeatureRequest(
+            workspace_id=workspace_id,
+            title=feat["title"],
+            description=feat["description"],
+            request_count=feat["request_count"],
+            unique_customer_count=feat["unique_customer_count"],
+            theme_id=theme_id_by_name.get(feat.get("theme_name")),
+            supporting_feedback_ids=feat["supporting_feedback_ids"],
+        )
+        db.add(feat_obj)
+        db.flush()
+        feature_id_by_title[feat["title"]] = feat_obj.feature_id
+        db.query(models.Feedback).filter(
+            models.Feedback.workspace_id == workspace_id,
+            models.Feedback.feedback_id.in_(feat["supporting_feedback_ids"]),
+        ).update({"feature_id": feat_obj.feature_id}, synchronize_session=False)
+
+    for p in result.get("priorities", []):
+        fid = feature_id_by_title.get(p["title"])
+        if not fid:
+            continue
+        p_obj = models.Priority(
+            workspace_id=workspace_id,
+            feature_id=fid,
+            feature_name=p["title"],
+            request_count=p["request_count"],
+            unique_customer_count=p["unique_customer_count"],
+            customer_impact=p["customer_impact"],
+            business_value=p["business_value"],
+            implementation_effort=p["implementation_effort"],
+            priority_score=p["priority_score"],
+            reasoning=p["reasoning"],
+        )
+        db.add(p_obj)
+
+    db.commit()
+    crud.log_audit(db, workspace_id, current_user.email, "analysis_completed", f"{len(theme_id_by_name)} themes, {len(feature_id_by_title)} features")
+
+    return {
+        "status": result.get("status", "awaiting_pm_review"),
+        "themes_count": len(theme_id_by_name),
+        "features_count": len(feature_id_by_title),
+        "conflict_alerts": result.get("conflict_alerts", []),
+    }
+
+
+@router.get("/themes", response_model=List[ThemeOut])
+def list_themes(
+    workspace_id: str,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_workspace_access(db, workspace_id, current_user)
+    return crud.get_themes(db, workspace_id=workspace_id)
+
+
+@router.get("/features", response_model=List[FeatureRequestOut])
+def list_features(
+    workspace_id: str,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_workspace_access(db, workspace_id, current_user)
+    return crud.get_features(db, workspace_id=workspace_id)
+
+
+@router.get("/priorities", response_model=List[FeaturePrioritySchema])
+def list_priorities(
+    workspace_id: str,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_workspace_access(db, workspace_id, current_user)
+    return crud.get_priorities(db, workspace_id=workspace_id)
+
+
+@router.patch("/priorities/{feature_id}", response_model=FeaturePrioritySchema)
+def override_priority(
+    workspace_id: str,
+    feature_id: str,
+    payload: PriorityOverrideIn,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_workspace_access(db, workspace_id, current_user)
+    p = (
+        db.query(models.Priority)
+        .filter(models.Priority.workspace_id == workspace_id, models.Priority.feature_id == feature_id)
+        .first()
+    )
+    if not p:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Priority record not found")
+
+    if payload.customer_impact is not None:
+        p.customer_impact = payload.customer_impact
+    if payload.business_value is not None:
+        p.business_value = payload.business_value
+    if payload.implementation_effort is not None:
+        p.implementation_effort = payload.implementation_effort
+    if payload.pm_override_score is not None:
+        p.pm_override_score = payload.pm_override_score
+    if payload.pm_approved is not None:
+        p.pm_approved = payload.pm_approved
+        feat = db.query(models.FeatureRequest).filter(models.FeatureRequest.feature_id == feature_id).first()
+        if feat:
+            feat.status = payload.pm_approved
+    if payload.pm_notes is not None:
+        p.pm_notes = payload.pm_notes
+
+    db.commit()
+    db.refresh(p)
+    crud.log_audit(db, workspace_id, current_user.email, "priority_pm_override", f"feature={feature_id} approved={p.pm_approved}")
+    return p
+
+
+@router.get("/conflicts", response_model=List[ConflictAlert])
+def list_conflicts(
+    workspace_id: str,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_workspace_access(db, workspace_id, current_user)
+    themes = [
+        {
+            "theme_name": t.theme_name,
+            "mention_count": t.mention_count,
+            "unique_customer_count": t.unique_customer_count,
+        }
+        for t in crud.get_themes(db, workspace_id)
+    ]
+    metrics = [
+        {
+            "metric_name": m.metric_name,
+            "metric_value": m.metric_value,
+            "unit": m.unit,
+            "related_theme": m.related_theme,
+        }
+        for m in crud.get_analytics_metrics(db, workspace_id)
+    ]
+    return detect_analytics_conflicts(themes, metrics)

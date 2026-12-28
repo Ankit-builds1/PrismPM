@@ -1,0 +1,42 @@
+[
+  {
+    "feedback_text": "Login with Google SSO fails with a 500 error every morning on iOS. Please fix SSO authentication!",
+    "expected_sentiment": "negative",
+    "expected_theme": "Authentication & SSO"
+  },
+  {
+    "feedback_text": "Dashboard takes 18 seconds to load when workspace has more than 1000 records. Performance is super slow.",
+    "expected_sentiment": "negative",
+    "expected_theme": "Performance & Speed"
+  },
+  {
+    "feedback_text": "Please add CSV and PDF export for executive reports. Right now I have to take screenshots.",
+    "expected_sentiment": "neutral",
+    "expected_theme": "Reporting & Export"
+  },
+  {
+    "feedback_text": "Please build a two-way Jira integration so approved roadmap items sync automatically.",
+    "expected_sentiment": "neutral",
+    "expected_theme": "Integrations & Sync"
+  },
+  {
+    "feedback_text": "Double charged on our monthly subscription! Need refund immediately.",
+    "expected_sentiment": "negative",
+    "expected_theme": "Billing & Pricing"
+  },
+  {
+    "feedback_text": "Customer support responded in 10 minutes and solved my workspace issue. Amazing team!",
+    "expected_sentiment": "positive",
+    "expected_theme": "Positive Experience & Support"
+  },
+  {
+    "feedback_text": "Security review requires RBAC permissions (Admin, Editor, Viewer) and audit logs.",
+    "expected_sentiment": "negative",
+    "expected_theme": "Security & Permissions"
+  },
+  {
+    "feedback_text": "Best PM tool we have used this year. Theme clustering saved me 6 hours every week.",
+    "expected_sentiment": "positive",
+    "expected_theme": "Positive Experience & Support"
+  }
+]
