@@ -250,7 +250,7 @@ PrismPM/
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
-The tests cover the full API flow, workspace isolation, PII redaction, duplicate handling, corrupt files, LLM response parsing, session isolation, and sentiment and theme accuracy on `data/labeled_eval_set.json`. They need no API key.
+The tests cover the full API flow, workspace isolation, PII redaction, duplicate handling, corrupt files, LLM response parsing, session isolation, and sentiment and theme accuracy on `data/labeled_eval_set.json`. They need no API key and never call a real one, even if `.env` contains a key.
 
 ## Security and privacy
 
@@ -283,4 +283,4 @@ Do not commit `.env`, databases or customer data. The limitations above are good
 ## Contributors
 
 - **Anjali Kumari** ([@anjalikumari09](https://github.com/anjalikumari09)): project author
-- **Ankit Dash** ([@Ankit-builds1](https://github.com/Ankit-builds1)): Windows and Python 3.12 setup, privacy and reliability fixes, tests and documentation
+- **Ankit Dash** ([@ankit848-ai](https://github.com/ankit848-ai)): Windows and Python 3.12 setup, privacy and reliability fixes, tests and documentation
