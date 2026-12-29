@@ -14,6 +14,11 @@ EXAMPLES = ["What is our biggest customer problem?", "Find the top problem and w
 STATUS = {"running": ("Working", ""), "working": ("Working", ""), "awaiting_approval": ("Needs your approval", "prism-badge-amber"), "done": ("Finished", "prism-badge-green"), "stopped": ("Stopped", "prism-badge-slate")}
 
 
+def _plain(text: str) -> None:
+    """Show text exactly as it is, but let long lines wrap. st.text cuts them off."""
+    st.markdown(f'<div style="white-space:pre-wrap;font-size:0.9rem;margin-bottom:0.6rem;">{escape_html(text)}</div>', unsafe_allow_html=True)
+
+
 def _name(tool: str) -> str:
     return NAMES.get(tool, tool.replace("_", " ").capitalize())
 
@@ -38,7 +43,7 @@ def _show_steps(run: dict) -> None:
             unsafe_allow_html=True,
         )
         with st.expander("See the result", expanded=False):
-            st.text(s["result"])
+            _plain(s["result"])
 
 
 def _record_tokens(step: dict) -> None:
@@ -121,8 +126,8 @@ def _ask(api_call, base: str, run: dict) -> None:
     ask = run["pending"]
     st.markdown(f"#### Approve this step? {_name(ask['tool'])}")
     if ask["why"]:
-        st.text(f"Why: {ask['why']}")
-    st.text(ask["preview"])
+        _plain(f"Why: {ask['why']}")
+    _plain(ask["preview"])
     note = st.text_input("Reason, if you decline (optional)", key=f"agent_note_{run['run_id']}_{len(run['steps'])}", max_chars=300)
     yes, no, _ = st.columns([1, 1, 4])
     for col, label, approved in ((yes, "Approve", True), (no, "Decline", False)):

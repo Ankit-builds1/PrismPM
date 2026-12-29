@@ -38,6 +38,7 @@ def test_page_shows_steps_and_asks_for_approval(monkeypatch):
     at.button(key="agent_Find the top problem and write a PRD for it").click().run()
     assert not at.exception
     assert any("Approve this step" in m.value for m in at.markdown) and any("&lt;b&gt;ranks" in m.value for m in at.markdown)
+    assert any("Writes a PRD" in m.value and "pre-wrap" in m.value for m in at.markdown), "long approval text must wrap"
     assert at.session_state["token_usage_log"][0]["Input Tokens"] == 100
     at.button(key="agent_Approve").click().run()
     assert not at.exception and ("POST", "/workspaces/ws1/agent/runs/r1/decision", {"approved": True, "note": None}) in calls
